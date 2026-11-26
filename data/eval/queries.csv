@@ -1,0 +1,21 @@
+query_id,topik,pertanyaan,doc_target,gold_passage_A,gold_passage_B
+Q01,Administrasi & Akademik,"Bagaimana prosedur pengajuan cuti akademik bagi mahasiswa UNJ?",pedoman_akademik_2025,A_pedoman_akademik_2025_p68_01,B_pedoman_akademik_2025_p68_01;B_pedoman_akademik_2025_p68_02
+Q02,Administrasi & Akademik,"Berapa lama batas maksimal masa cuti akademik yang diperbolehkan bagi mahasiswa UNJ?",buku_saku_2025,A_buku_saku_2025_p11_01,B_buku_saku_2025_p9_02
+Q03,Administrasi & Akademik,"Bagaimana ketentuan pengisian KRS bagi mahasiswa program sarjana?",pedoman_akademik_2025,A_pedoman_akademik_2025_p72_01,B_pedoman_akademik_2025_p72_02;B_pedoman_akademik_2025_p72_03
+Q04,Administrasi & Akademik,"Berapa maksimal jumlah SKS yang dapat diambil mahasiswa dalam satu semester?",buku_saku_2025,A_buku_saku_2025_p8_02,B_buku_saku_2025_p8_01;B_buku_saku_2025_p8_02
+Q05,Administrasi & Akademik,"Apa ketentuan yang berlaku bagi mahasiswa yang tidak melakukan registrasi akademik pada semester berjalan?",pedoman_akademik_2025,A_pedoman_akademik_2025_p68_01,B_pedoman_akademik_2025_p68_02
+Q06,Skripsi,"Bagaimana sistematika penulisan skripsi mahasiswa Fakultas Teknik UNJ?",panduan_skripsi_2023,A_panduan_skripsi_2023_p10_01;A_panduan_skripsi_2023_p22_01,B_panduan_skripsi_2023_p10_01;B_panduan_skripsi_2023_p10_02;B_panduan_skripsi_2023_p22_01
+Q07,Skripsi,"Apa saja komponen yang harus dicantumkan dalam abstrak skripsi?",panduan_skripsi_2023,A_panduan_skripsi_2023_p24_01,B_panduan_skripsi_2023_p24_01
+Q08,Skripsi,"Bagaimana ketentuan halaman persetujuan ujian proposal skripsi?",panduan_skripsi_2023,A_panduan_skripsi_2023_p23_01,B_panduan_skripsi_2023_p23_02;B_panduan_skripsi_2023_p23_03
+Q09,Skripsi,"Apa saja persyaratan yang harus dipenuhi mahasiswa untuk mendaftar ujian skripsi?",panduan_skripsi_2023,A_panduan_skripsi_2023_p17_01;A_panduan_skripsi_2023_p18_01,B_panduan_skripsi_2023_p17_01;B_panduan_skripsi_2023_p17_02;B_panduan_skripsi_2023_p18_01;B_panduan_skripsi_2023_p18_02
+Q10,Tugas Akhir,"Bagaimana ketentuan penulisan pernyataan keaslian atau orisinalitas Tugas Akhir dan skripsi?",pedoman_ta_unj,A_pedoman_ta_unj_p36_01,B_pedoman_ta_unj_p36_01
+Q11,Tugas Akhir,"Apa saja persyaratan akademik untuk dapat mengikuti sidang proposal Tugas Akhir jenjang Sarjana di UNJ?",pedoman_ta_unj,A_pedoman_ta_unj_p25_01,B_pedoman_ta_unj_p25_02
+Q12,Tugas Akhir,"Bagaimana prosedur pengajuan proposal Tugas Akhir bagi mahasiswa?",pedoman_ta_unj,A_pedoman_ta_unj_p19_01,B_pedoman_ta_unj_p19_01;B_pedoman_ta_unj_p19_02;B_pedoman_ta_unj_p19_03
+Q13,Skripsi,"Apa saja prasyarat mahasiswa untuk dapat mengajukan usulan proposal skripsi di FT UNJ?",panduan_skripsi_2023,A_panduan_skripsi_2023_p13_01,B_panduan_skripsi_2023_p13_01;B_panduan_skripsi_2023_p13_02
+Q14,Skripsi,"Bagaimana prosedur pengajuan judul dan penetapan dosen pembimbing skripsi?",panduan_skripsi_2023,A_panduan_skripsi_2023_p14_01,B_panduan_skripsi_2023_p13_02;B_panduan_skripsi_2023_p14_01
+Q15,Tugas Akhir,"Bagaimana mekanisme dan minimal jumlah bimbingan dalam penyusunan Tugas Akhir?",pedoman_ta_unj,A_pedoman_ta_unj_p19_01,B_pedoman_ta_unj_p19_02
+Q16,Etika & Ketentuan Akademik,"Apa saja hak dan kewajiban mahasiswa selama menempuh pendidikan di UNJ?",buku_saku_2025,A_buku_saku_2025_p27_01;A_buku_saku_2025_p28_01;A_buku_saku_2025_p29_01,B_buku_saku_2025_p27_01;B_buku_saku_2025_p28_01;B_buku_saku_2025_p28_02;B_buku_saku_2025_p29_01
+Q17,PKL,"Bagaimana syarat kelulusan mata kuliah PKL dan alasan mahasiswa harus mengulang PKL?",pedoman_pkl_2025,A_pedoman_pkl_2025_p13_01;A_pedoman_pkl_2025_p14_01,B_pedoman_pkl_2025_p13_01;B_pedoman_pkl_2025_p13_02
+Q18,PKL,"Berapa lama minimal durasi pelaksanaan PKL dan bagaimana aturan bimbingannya?",pedoman_pkl_2025,A_pedoman_pkl_2025_p17_01,B_pedoman_pkl_2025_p17_01
+Q19,Etika & Ketentuan Akademik,"Bagaimana aturan etika mahasiswa terhadap dosen dalam kegiatan akademik maupun di luar lingkungan kampus?",buku_saku_2025,A_buku_saku_2025_p41_01;A_buku_saku_2025_p42_01,B_buku_saku_2025_p41_01;B_buku_saku_2025_p41_02;B_buku_saku_2025_p42_01;B_buku_saku_2025_p42_02
+Q20,Etika & Ketentuan Akademik,"Apa saja perbuatan yang dilarang bagi mahasiswa UNJ dan sanksi apa yang diberikan jika melanggar Kode Etik?",buku_saku_2025,A_buku_saku_2025_p46_01;A_buku_saku_2025_p47_01,B_buku_saku_2025_p46_01;B_buku_saku_2025_p46_02;B_buku_saku_2025_p47_01;B_buku_saku_2025_p47_02

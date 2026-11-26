@@ -1,0 +1,4 @@
+# Abaikan file PDF mentah dan cache Python
+data/raw/*.pdf
+src/__pycache__/
+*.pyc
