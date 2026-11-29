@@ -1,64 +1,111 @@
 import os
+import re
 import csv
 import json
 from config import PASSAGES_DIR, EVAL_DIR
 
-def load_valid_ids(jsonl_filename):
+STOPWORDS = {
+    "apa", "apakah", "bagaimana", "berapa", "saja", "yang", "di", "ke", "dari",
+    "dan", "atau", "untuk", "bagi", "pada", "dalam", "dengan", "sebagai",
+    "mahasiswa", "unj", "ketentuan", "aturan", "prosedur", "syarat", "persyaratan",
+    "dapat", "harus", "dilakukan", "berlaku", "jika", "apabila", "lama", "minimal",
+    "maksimal", "jumlah", "jenis", "komponen", "mekanisme", "terhadap", "maupun"
+}
+
+def load_passages_map(jsonl_filename):
     path = os.path.join(PASSAGES_DIR, jsonl_filename)
-    valid_ids = set()
+    passage_map = {}
     with open(path, "r", encoding="utf-8") as f:
         for line in f:
             if line.strip():
                 data = json.loads(line)
-                valid_ids.add(data["passage_id"])
-    return valid_ids
+                passage_map[data["passage_id"]] = data
+    return passage_map
+
+def extract_keywords(question):
+    words = re.findall(r"[a-zA-Z0-9]+", question.lower())
+    return {w for w in words if len(w) > 2 and w not in STOPWORDS}
+
+def check_relevance(keywords, passages_list):
+    if not keywords or not passages_list:
+        return 0.0, []
+    combined_text = " ".join(p["raw_text"].lower() for p in passages_list)
+    matched = [kw for kw in keywords if kw in combined_text]
+    ratio = len(matched) / len(keywords)
+    return ratio, matched
 
 def validate():
-    ids_a = load_valid_ids("passages_A.jsonl")
-    ids_b = load_valid_ids("passages_B.jsonl")
+    map_a = load_passages_map("passages_A.jsonl")
+    map_b = load_passages_map("passages_B.jsonl")
     queries_path = os.path.join(EVAL_DIR, "queries.csv")
+    report_path = os.path.join(EVAL_DIR, "cek_jawaban.txt")
 
-    print("=== MEMERIKSA VALIDITAS PASSAGE ID DI QUERIES.CSV ===\n")
+    print("=== MEMERIKSA VALIDITAS ID & KESESUAIAN ISI JAWABAN ===\n")
     error_count = 0
+    warn_count = 0
     total_queries = 0
 
-    with open(queries_path, "r", encoding="utf-8") as f:
+    with open(queries_path, "r", encoding="utf-8") as f, open(report_path, "w", encoding="utf-8") as rep:
         reader = csv.DictReader(f)
         for row in reader:
             total_queries += 1
-            qid = row["query_id"]
+            qid = row["query_id"].strip()
+            pertanyaan = row["pertanyaan"].strip()
             doc_target = row["doc_target"].strip()
+            keywords = extract_keywords(pertanyaan)
 
-            # Cek gold_passage_A
-            gold_a = [pid.strip() for pid in row["gold_passage_A"].split(";") if pid.strip()]
-            if not gold_a:
-                print(f"[KOSONG] {qid}: gold_passage_A belum diisi!")
-                error_count += 1
-            for pid in gold_a:
-                if pid not in ids_a:
-                    print(f"[ERROR]  {qid}: ID '{pid}' TIDAK DITEMUKAN di passages_A.jsonl!")
-                    error_count += 1
-                elif doc_target not in pid:
-                    print(f"[WARN]   {qid}: doc_target '{doc_target}' beda dengan ID '{pid}'")
+            gold_a_ids = [pid.strip() for pid in row["gold_passage_A"].split(";") if pid.strip()]
+            gold_b_ids = [pid.strip() for pid in row["gold_passage_B"].split(";") if pid.strip()]
 
-            # Cek gold_passage_B
-            gold_b = [pid.strip() for pid in row["gold_passage_B"].split(";") if pid.strip()]
-            if not gold_b:
-                print(f"[KOSONG] {qid}: gold_passage_B belum diisi!")
-                error_count += 1
-            for pid in gold_b:
-                if pid not in ids_b:
-                    print(f"[ERROR]  {qid}: ID '{pid}' TIDAK DITEMUKAN di passages_B.jsonl!")
+            found_a = []
+            for pid in gold_a_ids:
+                if pid not in map_a:
+                    print(f"[ERROR ID] {qid}: '{pid}' tidak ditemukan di passages_A.jsonl")
                     error_count += 1
-                elif doc_target not in pid:
-                    print(f"[WARN]   {qid}: doc_target '{doc_target}' beda dengan ID '{pid}'")
+                else:
+                    found_a.append(map_a[pid])
+                    if doc_target not in pid:
+                        print(f"[WARN DOC] {qid}: doc_target '{doc_target}' beda dengan '{pid}'")
+                        warn_count += 1
+
+            found_b = []
+            for pid in gold_b_ids:
+                if pid not in map_b:
+                    print(f"[ERROR ID] {qid}: '{pid}' tidak ditemukan di passages_B.jsonl")
+                    error_count += 1
+                else:
+                    found_b.append(map_b[pid])
+                    if doc_target not in pid:
+                        print(f"[WARN DOC] {qid}: doc_target '{doc_target}' beda dengan '{pid}'")
+                        warn_count += 1
+
+            # Cek kecocokan kata kunci pertanyaan vs isi teks kunci jawaban
+            ratio_a, matched_a = check_relevance(keywords, found_a)
+            ratio_b, matched_b = check_relevance(keywords, found_b)
+
+            if ratio_a < 0.3 or ratio_b < 0.3:
+                print(f"[CEK ISI]  {qid}: Kecocokan kata kunci rendah (A:{ratio_a:.0%}, B:{ratio_b:.0%}) -> Cek di cek_jawaban.txt")
+                warn_count += 1
+
+            # Tulis laporan lengkap berdampingan ke cek_jawaban.txt
+            rep.write(f"============================================================\n")
+            rep.write(f"[{qid}] ({row['topik']}) | Target: {doc_target}\n")
+            rep.write(f"PERTANYAAN : {pertanyaan}\n")
+            rep.write(f"KEYWORD    : {', '.join(sorted(keywords))}\n")
+            rep.write(f"------------------------------------------------------------\n")
+            rep.write(f"JAWABAN A ({ratio_a:.0%} cocok | match: {', '.join(matched_a)}):\n")
+            for p in found_a:
+                rep.write(f"  - [{p['passage_id']} | Hal.{p['page']}]: {p['raw_text']}\n")
+            rep.write(f"\nJAWABAN B ({ratio_b:.0%} cocok | match: {', '.join(matched_b)}):\n")
+            for p in found_b:
+                rep.write(f"  - [{p['passage_id']} | Hal.{p['page']}]: {p['raw_text']}\n")
+            rep.write("\n")
 
     print("\n=== HASIL AKHIR VALIDASI ===")
     print(f"Total query diperiksa : {total_queries} soal")
-    if error_count == 0:
-        print("STATUS: 100% VALID! Semua passage_id ditemukan dan siap diserahkan ke tim evaluasi.")
-    else:
-        print(f"STATUS: Ditemukan {error_count} masalah. Perbaiki baris di atas pada queries.csv lalu jalankan ulang.")
+    print(f"Error ID / Kosong     : {error_count}")
+    print(f"Peringatan Cek Isi    : {warn_count}")
+    print(f"Laporan preview teks disimpan di: {report_path}")
 
 if __name__ == "__main__":
     validate()

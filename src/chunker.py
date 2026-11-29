@@ -3,6 +3,13 @@ import re
 import json
 from config import PASSAGES_DIR, CHUNK_B_SIZE, CHUNK_B_OVERLAP
 
+def clean_chunk_text(text):
+    # Hapus artefak karakter bagan dari hasil konversi OCR PKL
+    text = re.sub(r"[田租]+", "", text)
+    # Rapikan spasi ganda yang muncul setelah penghapusan karakter
+    text = re.sub(r"\s{2,}", " ", text)
+    return text.strip()
+
 def detect_pasal(text, current_pasal):
     match = re.search(r'(Pasal\s+\d+|BAB\s+[IVX]+)', text, re.IGNORECASE)
     if match:
@@ -13,14 +20,14 @@ def chunk_strategy_a(pages):
     passages = []
     current_pasal = "-"
     for page_data in pages:
-        text = page_data["text"]
-        if len(text.strip()) < 30:
+        text = clean_chunk_text(page_data["text"])
+        if len(text) < 30:
             continue
-        raw_blocks = re.split(r'\n\n+|(?=\bPasal\s+\d+\b)', text)
+        raw_blocks = re.split(r'\n\n+|(?=\bPasal\s+\d+\b)', page_data["text"])
         buffer = ""
         idx = 1
         for block in raw_blocks:
-            block = block.strip()
+            block = clean_chunk_text(block)
             if not block:
                 continue
             current_pasal = detect_pasal(block, current_pasal)
@@ -28,7 +35,7 @@ def chunk_strategy_a(pages):
                 buffer = (buffer + " " + block).strip()
                 continue
             else:
-                final_text = (buffer + " " + block).strip() if buffer else block
+                final_text = clean_chunk_text((buffer + " " + block) if buffer else block)
                 buffer = ""
                 passages.append({
                     "passage_id": f"A_{page_data['doc_id']}_p{page_data['page']}_{idx:02d}",
@@ -42,6 +49,7 @@ def chunk_strategy_a(pages):
                 })
                 idx += 1
         if buffer and len(buffer.split()) >= 10:
+            final_buffer = clean_chunk_text(buffer)
             passages.append({
                 "passage_id": f"A_{page_data['doc_id']}_p{page_data['page']}_{idx:02d}",
                 "strategy": "A",
@@ -49,8 +57,8 @@ def chunk_strategy_a(pages):
                 "doc_title": page_data["doc_title"],
                 "page": page_data["page"],
                 "pasal": current_pasal,
-                "word_count": len(buffer.split()),
-                "raw_text": buffer
+                "word_count": len(final_buffer.split()),
+                "raw_text": final_buffer
             })
     return passages
 
@@ -59,7 +67,7 @@ def chunk_strategy_b(pages):
     current_pasal = "-"
     step = CHUNK_B_SIZE - CHUNK_B_OVERLAP
     for page_data in pages:
-        text = page_data["text"]
+        text = clean_chunk_text(page_data["text"])
         words = text.split()
         if len(words) < 20:
             continue
