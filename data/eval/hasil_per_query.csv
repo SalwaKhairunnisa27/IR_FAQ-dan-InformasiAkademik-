@@ -89,7 +89,7 @@ B,tfidf,False,Q07,4,B_panduan_skripsi_2023_p24_02
 B,tfidf,False,Q08,1,B_panduan_skripsi_2023_p23_02
 B,tfidf,False,Q09,3,B_panduan_skripsi_2023_p19_01
 B,tfidf,False,Q10,2,B_pedoman_ta_unj_p5_02
-B,tfidf,False,Q11,0,B_pedoman_ta_unj_p25_01
+B,tfidf,False,Q11,1,B_pedoman_ta_unj_p25_01
 B,tfidf,False,Q12,1,B_pedoman_ta_unj_p19_01
 B,tfidf,False,Q13,2,B_panduan_skripsi_2023_p131_01
 B,tfidf,False,Q14,1,B_panduan_skripsi_2023_p13_02
@@ -109,7 +109,7 @@ B,tfidf,True,Q07,0,B_pedoman_akademik_2025_p80_01
 B,tfidf,True,Q08,3,B_pedoman_ta_unj_p5_02
 B,tfidf,True,Q09,0,B_pedoman_ta_unj_p5_01
 B,tfidf,True,Q10,10,B_pedoman_ta_unj_p5_02
-B,tfidf,True,Q11,0,B_pedoman_ta_unj_p25_01
+B,tfidf,True,Q11,1,B_pedoman_ta_unj_p25_01
 B,tfidf,True,Q12,2,B_pedoman_ta_unj_p5_01
 B,tfidf,True,Q13,4,B_pedoman_ta_unj_p5_01
 B,tfidf,True,Q14,3,B_pedoman_ta_unj_p19_01
@@ -129,7 +129,7 @@ B,bm25,False,Q07,3,B_panduan_skripsi_2023_p24_02
 B,bm25,False,Q08,1,B_panduan_skripsi_2023_p23_02
 B,bm25,False,Q09,8,B_panduan_skripsi_2023_p23_03
 B,bm25,False,Q10,2,B_pedoman_ta_unj_p5_02
-B,bm25,False,Q11,0,B_pedoman_ta_unj_p25_01
+B,bm25,False,Q11,1,B_pedoman_ta_unj_p25_01
 B,bm25,False,Q12,1,B_pedoman_ta_unj_p19_01
 B,bm25,False,Q13,1,B_panduan_skripsi_2023_p13_01
 B,bm25,False,Q14,1,B_panduan_skripsi_2023_p13_02
@@ -149,7 +149,7 @@ B,bm25,True,Q07,10,B_pedoman_ta_unj_p21_01
 B,bm25,True,Q08,7,B_pedoman_ta_unj_p5_02
 B,bm25,True,Q09,0,B_buku_saku_2025_p20_02
 B,bm25,True,Q10,3,B_pedoman_ta_unj_p5_02
-B,bm25,True,Q11,0,B_pedoman_ta_unj_p25_01
+B,bm25,True,Q11,1,B_pedoman_ta_unj_p25_01
 B,bm25,True,Q12,3,B_pedoman_ta_unj_p5_01
 B,bm25,True,Q13,2,B_pedoman_akademik_2025_p136_02
 B,bm25,True,Q14,1,B_panduan_skripsi_2023_p13_02
