@@ -30,6 +30,11 @@ DOCUMENTS = [
         "doc_id": "pedoman_pkl_2025",
         "filename": "pedoman_pkl_2025.pdf",
         "doc_title": "Pedoman PKL 2025"
+    },
+    {
+        "doc_id": "juknis_magang_pkl-2023",
+        "filename": "Juknis-Magang_PKL-MBKM-FT-2023.pdf",
+        "doc_title": "Juknis Magang PKL MBKM FT 2023"
     }
 ]
 
