@@ -2,7 +2,12 @@ import os
 import re
 import csv
 import json
-from config import PASSAGES_DIR, EVAL_DIR
+try:
+    from src.config import PASSAGES_DIR, EVAL_DIR
+    from src.preprocess import preprocess_text
+except ImportError:
+    from config import PASSAGES_DIR, EVAL_DIR
+    from preprocess import preprocess_text
 
 STOPWORDS = {
     "apa", "apakah", "bagaimana", "berapa", "saja", "yang", "di", "ke", "dari",
@@ -27,10 +32,20 @@ def extract_keywords(question):
     return {w for w in words if len(w) > 2 and w not in STOPWORDS}
 
 def check_relevance(keywords, passages_list):
+    """Cocokkan kata kunci memakai stemming yang sama dengan pipeline pencarian.
+
+    Tanpa stemming, 'pendaftaran' tidak akan cocok dengan 'mendaftarkan' sehingga
+    gold passage yang benar bisa salah dilaporkan (false positive).
+    """
     if not keywords or not passages_list:
         return 0.0, []
-    combined_text = " ".join(p["raw_text"].lower() for p in passages_list)
-    matched = [kw for kw in keywords if kw in combined_text]
+    combined_text = " ".join(p["raw_text"] for p in passages_list)
+    stemmed_text = set(preprocess_text(combined_text))
+    stemmed_keywords = {kw: set(preprocess_text(kw)) for kw in keywords}
+    matched = [
+        kw for kw, stems in stemmed_keywords.items()
+        if stems and stems.issubset(stemmed_text)
+    ]
     ratio = len(matched) / len(keywords)
     return ratio, matched
 
@@ -52,6 +67,7 @@ def validate():
             qid = row["query_id"].strip()
             pertanyaan = row["pertanyaan"].strip()
             doc_target = row["doc_target"].strip()
+            doc_targets = [d.strip() for d in doc_target.split(";") if d.strip()]
             keywords = extract_keywords(pertanyaan)
 
             gold_a_ids = [pid.strip() for pid in row["gold_passage_A"].split(";") if pid.strip()]
@@ -64,7 +80,7 @@ def validate():
                     error_count += 1
                 else:
                     found_a.append(map_a[pid])
-                    if doc_target not in pid:
+                    if not any(dt in pid for dt in doc_targets):
                         print(f"[WARN DOC] {qid}: doc_target '{doc_target}' beda dengan '{pid}'")
                         warn_count += 1
 
@@ -75,7 +91,7 @@ def validate():
                     error_count += 1
                 else:
                     found_b.append(map_b[pid])
-                    if doc_target not in pid:
+                    if not any(dt in pid for dt in doc_targets):
                         print(f"[WARN DOC] {qid}: doc_target '{doc_target}' beda dengan '{pid}'")
                         warn_count += 1
 

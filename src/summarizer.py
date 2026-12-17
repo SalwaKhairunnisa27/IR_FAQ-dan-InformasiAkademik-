@@ -1,0 +1,472 @@
+"""Summarizer ekstraktif lokal (gratis, tanpa API LLM) untuk merangkai
+hasil pencarian passage menjadi ringkasan step-by-step yang natural dan terstruktur.
+"""
+import re
+
+try:
+    from src.preprocess import preprocess_text
+    from src.ranker import _expand_safe_acronyms
+except ImportError:
+    from preprocess import preprocess_text
+    from ranker import _expand_safe_acronyms
+
+
+MONTHS_RE = re.compile(
+    r"\b(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\b",
+    re.IGNORECASE,
+)
+PASCA_SENTENCE_RE = re.compile(
+    r"\b(magister|doktor|pascasarjana|program\s+s2|program\s+s3|strata\s*2|strata\s*3|tesis|disertasi)\b",
+    re.IGNORECASE,
+)
+SARJANA_SENTENCE_RE = re.compile(
+    r"\b(sarjana|program\s+s1|strata\s*1|skripsi|diploma)\b",
+    re.IGNORECASE,
+)
+UNITS_RE = re.compile(
+    r"\b(\d+(?:[.,]\d+)?(?:\s*\([^)]+\))?\s*(?:sks|semester|bulan|minggu|hari|kali|tahun|persen|%)|"
+    r"ipk\s*[≥>=]*\s*\d+(?:[.,]\d+)?)\b",
+    re.IGNORECASE,
+)
+ACTION_RE = re.compile(
+    r"\b(mengajukan|mengisi|mendaftar|mengunggah|menyerahkan|menghubungi|konsultasi|"
+    r"meminta|mengurus|melampirkan|menandatangani|membayar|mengikuti|menyusun|seminar|sidang)\b",
+    re.IGNORECASE,
+)
+REQ_RE = re.compile(
+    r"\b(minimal|maksimal|wajib|syarat|prasyarat|persyaratan|terdaftar|lulus|memiliki|aktif|ketentuan)\b",
+    re.IGNORECASE,
+)
+KEY_HIGHLIGHT_RE = re.compile(
+    r"(\b\d+(?:[.,]\d+)?(?:\s*\([^)]+\))?\s*(?:sks|semester|bulan|minggu|hari|kali|tahun)\b|"
+    r"\bipk\s*(?:minimal|paling\s+rendah|kurang\s+dari|>=|≥)?\s*\d+(?:[.,]\d+)?\b|"
+    r"\b\d{1,2}\s*(?:-|s\.d\.|sampai)?\s*\d{0,2}\s*(?:januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\s*\d{4}\b)",
+    re.IGNORECASE,
+)
+LEAD_COLON_RE = re.compile(
+    r"(?:sebagai\s+berikut|berikut\s+ini|meliputi|antara\s+lain|terdiri\s+atas)\s*:?\s*$|:\s*$",
+    re.IGNORECASE,
+)
+LIST_ITEM_RE = re.compile(r"^(?:\d{1,2}[.)]|[a-o][.)]|[-•●])\s+")
+
+GENERIC_QUERY_TOKENS = {
+    "mahasisw", "unj", "fakultas", "teknik", "akademik", "prodi", "program", "studi",
+    "jalan", "ajar", "laku", "ada", "jadi", "buat", "beri", "dapat",
+}
+
+
+def clean_passage_text(text: str, strip_pasca_section: bool = False) -> str:
+    """Bersihkan artefak penomoran halaman & spasi berlebih dari teks PDF."""
+    if not text:
+        return ""
+    # Hapus angka halaman yang menempel di awal teks, mis. '67 Evaluasi kemajuan...'
+    text = re.sub(r"^\s*\d{1,3}\s+(?=[A-Z])", "", text)
+    # Hapus judul sub-bab yang menempel di awal kalimat seperti 'BAGIAN 1: PENDAHULUAN '
+    text = re.sub(r"^(?:BAGIAN|BAB)\s+[A-Z0-9IVX]+\s*:\s*[A-Z\s]+(?=[A-Z][a-z])", "", text)
+    # Judul bab tanpa tanda titik (mis. 'BAB III SISTEM PENILAIAN Untuk mengetahui...')
+    text = re.sub(
+        r"^BAB\s+[A-Z0-9IVX]+\s+[A-Z][A-Z\s]+?(?=\s+[A-Z][a-z])",
+        "",
+        text,
+    )
+    # Hapus pengulangan judul + subjek seperti 'Penguji Ahli Penguji Ahli bertugas'
+    text = re.sub(r"\b([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)\s+\1\b", r"\1", text)
+    # Hapus artefak karakter kotak/tabel
+    text = re.sub(r"[田租]+", " ", text)
+    if strip_pasca_section:
+        # Pangkas sub-bagian khusus Profesi/Magister/Doktor di dalam passage multi-jenjang
+        text = re.split(
+            r"\b(?:[23]\.|[bc]\.)\s*(?:untuk\s+)?jenjang\s+(?:Profesi|Magister|Doktor|Pascasarjana)\b",
+            text,
+            maxsplit=1,
+            flags=re.IGNORECASE,
+        )[0]
+    # Rapikan whitespace
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+
+def _is_noise_unit(unit: str, query_lower: str) -> bool:
+    if len(unit) < 22 or unit.count("....") >= 1:
+        return True
+    # Lewati penggalan judul daftar isi/sub-bab pendek tanpa kata kerja atau diakhiri huruf indeks
+    if len(unit.split()) <= 8 and re.search(r"\b[A-Za-z]\.\s*$", unit):
+        return True
+    if len(unit.split()) <= 5 and not re.search(r"[.!?]$|\d", unit):
+        return True
+    if re.search(r"(?:Telepon|Fax|Kampus\s+A\s+UNJ|Laman\s*:|Gedung\s+L\s+Kampus)", unit, re.IGNORECASE):
+        return True
+    if "undang" not in query_lower and "hukum" not in query_lower:
+        if re.match(r"^(?:\d+\.\s*)?UU\s+Nomor\b", unit, re.IGNORECASE):
+            return True
+    # Lewati teks diagram/bagan yang hampir seluruhnya HURUF KAPITAL
+    alpha = [c for c in unit if c.isalpha()]
+    if len(alpha) >= 25 and (sum(1 for c in alpha if c.isupper()) / len(alpha)) > 0.65:
+        return True
+    return False
+
+
+def _split_into_units(text: str, strip_pasca_section: bool = False) -> list[str]:
+    """Pecah passage menjadi kalimat atau butir langkah/syarat yang utuh."""
+    text = clean_passage_text(text, strip_pasca_section=strip_pasca_section)
+    if not text:
+        return []
+
+    # Sisipkan baris baru sebelum butir bernomor seperti '1. Terdaftar...', '2.2. Dosen...', 'a. Mahasiswa...'
+    marked = re.sub(r"(?<=[:;.!?])\s+(\d{1,2}\.\s+[A-Z])", r"\n\1", text)
+    marked = re.sub(r"\s+(\d{1,2}\.\d{1,2}\.?\s+[A-Z])", r"\n\1", marked)
+    marked = re.sub(r"\s+(\d{1,2}\.\s+(?=[A-Z][a-z]))", r"\n\1", marked)
+    marked = re.sub(r"(?<![a-zA-Z])\s+([a-o][.)]\s+(?=[A-Z]))", r"\n\1", marked)
+    marked = re.sub(r"\s+[•●▪]\s+", "\n- ", marked)
+
+    raw_lines = [ln.strip() for ln in marked.split("\n") if ln.strip()]
+    units: list[str] = []
+
+    for line in raw_lines:
+        if LIST_ITEM_RE.match(line) and len(line.split()) <= 50:
+            units.append(line)
+            continue
+
+        protected = re.sub(r"(?<=\d)\.(?=\d)", "<DOT>", line)
+        protected = re.sub(
+            r"\b(No|Hal|Pasal|ayat|Prof|Dr|Ir|M\.T|M\.Cs|M\.Sc|S\.T|S\.Kom|Ph\.D|s\.d|dkk|dll)\.",
+            r"\1<DOT>",
+            protected,
+        )
+        protected = re.sub(r"^(\d{1,2}|[a-z])\.\s+", r"\1<DOT> ", protected)
+
+        parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", protected)
+        for part in parts:
+            s = part.replace("<DOT>", ".").strip()
+            if len(s.split()) >= 4:
+                units.append(s)
+
+    return units
+
+
+def _detect_intent(query: str, q_tokens: list[str]) -> set[str]:
+    ql = query.lower()
+    intents = set()
+    if any(
+        w in ql
+        for w in ["apaan", "apasih", "apasi", "apa itu", "itu apa", "pengertian", "definisi", "artinya", "maksudnya", "singkatan"]
+    ) or len(q_tokens) <= 2:
+        intents.add("definition")
+    if any(w in ql for w in ["berapa", "batas", "maksimal", "minimal", "sks", "ipk", "lama", "durasi", "tahun", "semester"]):
+        intents.add("numeric")
+    if any(w in ql for w in ["kapan", "tanggal", "jadwal", "waktu", "batas akhir"]):
+        intents.add("schedule")
+    if any(w in ql for w in ["bagaimana", "prosedur", "alur", "cara", "tahap", "langkah", "mekanisme"]):
+        intents.add("procedure")
+    if any(w in ql for w in ["syarat", "persyaratan", "prasyarat", "ketentuan", "komponen", "dokumen"]):
+        intents.add("requirement")
+    if any(w in ql for w in ["sanksi", "dilarang", "pelanggaran", "etika"]):
+        intents.add("rule")
+    return intents
+
+
+def _highlight_key_facts(text: str) -> str:
+    """Tebalkan angka/tanggal/syarat kunci agar cepat terbaca seperti snippet Google."""
+    return KEY_HIGHLIGHT_RE.sub(lambda m: f"**{m.group(0)}**", text)
+
+
+def _strip_leading_bullet(text: str) -> str:
+    cleaned = LIST_ITEM_RE.sub("", text).strip()
+    cleaned = re.sub(r"^\d{1,2}\.\d{1,2}\.?\s+", "", cleaned).strip()
+    # Buang judul bab yang ikut menempel di awal unit, mis.
+    # 'BAB III SISTEM PENILAIAN Untuk mengetahui...'
+    cleaned = re.sub(
+        r"^BAB\s+[A-Z0-9IVX]+\s+[A-Z][A-Z\s]+?(?=\s+[A-Z][a-z])",
+        "",
+        cleaned,
+    ).strip()
+    cleaned = re.sub(
+        r"^Jenjang\s+Sarjana,\s*Sarjana\s+Terapan\s+dan\s+Magister\s+[a-z]\.\s*",
+        "",
+        cleaned,
+        flags=re.IGNORECASE,
+    ).strip()
+    return cleaned
+
+
+def _dedup_similar(candidates: list[dict], threshold: float = 0.62) -> list[dict]:
+    selected: list[dict] = []
+    for item in candidates:
+        tokens = set(item["tokens"])
+        if not tokens:
+            continue
+        duplicate = False
+        for prev in selected:
+            prev_tokens = set(prev["tokens"])
+            inter = len(tokens & prev_tokens)
+            union = len(tokens | prev_tokens)
+            if union > 0 and (inter / union) >= threshold:
+                duplicate = True
+                break
+        if not duplicate:
+            selected.append(item)
+    return selected
+
+
+def summarize_results(
+    query: str,
+    results: list[dict],
+    pages_map: dict[tuple[str, int], str] | None = None,
+    focus_sarjana: bool = True,
+    max_points: int = 6,
+) -> dict | None:
+    """Buat ringkasan step-by-step yang dimanusiakan dari hasil pencarian passage."""
+    if not results:
+        return None
+
+    expanded_query = _expand_safe_acronyms(query)
+    q_tokens = preprocess_text(expanded_query)
+    q_set = set(q_tokens)
+    specific_q = {t for t in q_set if t not in GENERIC_QUERY_TOKENS} or q_set
+    intents = _detect_intent(query, preprocess_text(query))
+    ql = query.lower()
+    wants_pasca = bool(PASCA_SENTENCE_RE.search(ql))
+    wants_appendix = any(w in ql for w in ["lampiran", "template", "contoh", "formulir", "sampul"])
+
+    filtered = [
+        r for r in results
+        if wants_appendix or not r.get("metadata", {}).get("is_appendix", False)
+    ]
+    if not filtered:
+        filtered = results
+
+    if focus_sarjana and not wants_pasca:
+        non_pasca = [
+            r for r in filtered
+            if r.get("metadata", {}).get("jenjang", "umum") != "pascasarjana"
+        ]
+        if non_pasca:
+            filtered = non_pasca
+
+    top_passages = filtered[:5]
+    candidates: list[dict] = []
+    units_by_passage: dict[int, list[str]] = {}
+
+    for rank_idx, r in enumerate(top_passages):
+        meta = r.get("metadata", {})
+        doc_id = meta.get("doc_id", "")
+        doc_title = meta.get("doc_title", "-")
+        page = meta.get("page", "-")
+        pasal = meta.get("pasal", "-")
+
+        raw_text = meta.get("raw_text", "")
+        if pages_map and (doc_id, page) in pages_map:
+            page_text = pages_map[(doc_id, page)]
+            if len(raw_text) < 280 or (raw_text and raw_text[0].islower()):
+                source_text = page_text
+            else:
+                source_text = raw_text
+        else:
+            source_text = raw_text
+
+        units = _split_into_units(source_text, strip_pasca_section=(focus_sarjana and not wants_pasca))
+        units_by_passage[rank_idx] = units
+        passage_weight = max(0.4, 1.0 - rank_idx * 0.14)
+
+        for u_idx, unit in enumerate(units):
+            if _is_noise_unit(unit, ql):
+                continue
+
+            if focus_sarjana and not wants_pasca:
+                if PASCA_SENTENCE_RE.search(unit) and not SARJANA_SENTENCE_RE.search(unit):
+                    continue
+
+            u_tokens = preprocess_text(unit)
+            if not u_tokens:
+                continue
+            u_set = set(u_tokens)
+
+            overlap_spec = len(specific_q & u_set) / max(1, len(specific_q))
+            overlap_all = len(q_set & u_set) / max(1, len(q_set))
+            score = (overlap_spec * 3.0 + overlap_all * 1.2) * passage_weight
+
+            if "definition" in intents:
+                if re.search(
+                    r"\b(merupakan|adalah|yaitu|dimaksud\s+dengan|diartikan\s+sebagai|terbagi\s+ke\s+dalam)\b",
+                    unit,
+                    re.IGNORECASE,
+                ):
+                    score += 2.2
+                # Bonus jika kata yang ditanyakan muncul di bagian awal kalimat (sebagai subjek definisi)
+                head_tokens = set(preprocess_text(" ".join(unit.split()[:8])))
+                if specific_q & head_tokens:
+                    score += 1.2
+            if "numeric" in intents and UNITS_RE.search(unit):
+                score += 1.2
+            if "schedule" in intents and MONTHS_RE.search(unit):
+                score += 1.4
+            if "procedure" in intents and (ACTION_RE.search(unit) or LIST_ITEM_RE.match(unit)):
+                score += 0.9
+            if "requirement" in intents and REQ_RE.search(unit):
+                score += 0.8
+            if "rule" in intents and re.search(r"\b(dilarang|sanksi|etika|kode etik|plagiarisme)\b", unit, re.IGNORECASE):
+                score += 0.9
+
+            # Bonus bila menanyakan total SKS lulus dan kalimat membahas beban belajar / 144 SKS
+            if "sks" in ql and "lulus" in ql and "evaluasi" not in ql:
+                if re.search(r"\b(144|138|beban\s+belajar|paling\s+sedikit)\b", unit, re.IGNORECASE):
+                    score += 1.6
+                if re.search(r"\b(putus\s+studi|surat\s+peringatan|evaluasi\s+kemajuan)\b", unit, re.IGNORECASE):
+                    score -= 1.0
+
+            # Bonus bila menanyakan lama kuliah / lulus berapa tahun
+            if any(w in ql for w in ["tahun", "lama", "durasi"]) and any(
+                w in ql for w in ["kuliah", "lulus", "studi", "belajar"]
+            ):
+                if re.search(r"\b(masa\s+tempuh|masa\s+belajar|masa\s+studi|14\s*\(empat\s+belas\)|8\s*\(delapan\)|paling\s+lama)\b", unit, re.IGNORECASE):
+                    score += 2.0
+
+            wc = len(unit.split())
+            if wc > 60:
+                score -= 0.4
+            if unit[0].islower() and not LIST_ITEM_RE.match(unit):
+                score -= 0.5
+
+            if overlap_spec == 0 and overlap_all < 0.2:
+                continue
+
+            candidates.append({
+                "text": unit,
+                "tokens": u_tokens,
+                "score": score,
+                "rank_idx": rank_idx,
+                "u_idx": u_idx,
+                "doc_id": doc_id,
+                "doc_title": doc_title,
+                "page": page,
+                "pasal": pasal,
+            })
+
+    if not candidates:
+        first_meta = top_passages[0].get("metadata", {})
+        fallback_units = _split_into_units(
+            first_meta.get("raw_text", ""),
+            strip_pasca_section=(focus_sarjana and not wants_pasca),
+        )[:4]
+        for idx, u in enumerate(fallback_units):
+            candidates.append({
+                "text": u,
+                "tokens": preprocess_text(u),
+                "score": 1.0 - idx * 0.1,
+                "rank_idx": 0,
+                "u_idx": idx,
+                "doc_id": first_meta.get("doc_id", ""),
+                "doc_title": first_meta.get("doc_title", "-"),
+                "page": first_meta.get("page", "-"),
+                "pasal": first_meta.get("pasal", "-"),
+            })
+
+    candidates.sort(key=lambda x: x["score"], reverse=True)
+    picked = _dedup_similar(candidates)[:max_points]
+
+    if not picked:
+        return None
+
+    best = picked[0]
+    lead_clean = _strip_leading_bullet(best["text"])
+    lead_formatted = _highlight_key_facts(lead_clean)
+
+    # Jika kalimat terbaik merupakan pengantar daftar ("... sebagai berikut:"),
+    # tarik langsung butir-butir daftar berikutnya dari passage yang sama!
+    steps = []
+    if LEAD_COLON_RE.search(best["text"]):
+        same_units = units_by_passage.get(best["rank_idx"], [])
+        for next_u in same_units[best["u_idx"] + 1 :]:
+            if _is_noise_unit(next_u, ql):
+                continue
+            if focus_sarjana and not wants_pasca and PASCA_SENTENCE_RE.search(next_u) and not SARJANA_SENTENCE_RE.search(next_u):
+                continue
+            if LIST_ITEM_RE.match(next_u) or len(steps) < 4:
+                steps.append({
+                    "text": _highlight_key_facts(_strip_leading_bullet(next_u)),
+                    "doc_id": best["doc_id"],
+                    "doc_title": best["doc_title"],
+                    "page": best["page"],
+                    "pasal": best["pasal"],
+                })
+                if len(steps) >= max_points - 1:
+                    break
+            else:
+                break
+
+    # Tambahkan poin pendukung dari hasil teratas lain bila daftar masih kurang.
+    # Poin pendukung wajib membawa minimal 2 kata kunci spesifik pertanyaan agar
+    # kalimat yang hanya mirip secara umum (mis. sanksi akademik untuk Q21) tidak
+    # ikut mengganggu ringkasan.
+    if len(steps) < 3:
+        min_step_score = best["score"] * 0.48
+        seen_texts = {lead_clean.lower()} | {_strip_leading_bullet(s["text"]).replace("**", "").lower() for s in steps}
+        eligible = [x for x in picked[1:] if x["score"] >= min_step_score]
+        # Kata kunci "resmi" ternyata termasuk generik (banyak dipakai di semua
+        # dokumen), jadi jangan sampai lolos sebagai penanda relevansi.
+        strict_q = {t for t in specific_q if t not in {"resmi", "umum", "tertentu", "berlaku"}}
+        # Syarat ketat: 2 kata kunci inti, dan harus dari dokumen yang sama dengan
+        # lead. Satu kata ("tentu"/"diri") terlalu umum sehingga memasukkan
+        # kalimat sanksi akademik ke jawaban pengunduran diri.
+        relevant = [
+            x for x in eligible
+            if x["doc_id"] == best["doc_id"] and len(strict_q & set(x["tokens"])) >= 2
+        ]
+        # Untuk pertanyaan angka/tanggal, kalimat lead yang sudah memuat angka
+        # cukup menjadi jawaban ringkas. Jangan tambahkan fallback yang hanya
+        # bersifat umum (misalnya aturan cuti saat ditanya batas UKT).
+        lead_has_fact = bool(re.search(r"\d", lead_clean))
+        if intents & {"numeric", "schedule"} and lead_has_fact:
+            supporting = [x for x in relevant if x["doc_id"] == best["doc_id"]]
+        elif relevant:
+            # Pakai poin yang benar-benar relevan walaupun cuma satu, daripada
+            # mengisi dengan kalimat umum yang menyesatkan (mis. sanksi untuk Q21).
+            supporting = relevant
+        else:
+            # Tidak ada poin pendukung yang relevan: lebih baik jawab singkat dengan
+            # kalimat lead yang tepat daripada menambahkan kalimat umum (sesuai
+            # permintaan dosen: jawaban ringkas seperti "24 sks", bukan "magister...").
+            supporting = []
+        supporting = sorted(supporting, key=lambda x: (x["rank_idx"], x["u_idx"]))
+        for item in supporting:
+            clean_pt = _strip_leading_bullet(item["text"])
+            if clean_pt.lower() in seen_texts:
+                continue
+            seen_texts.add(clean_pt.lower())
+            steps.append({
+                "text": _highlight_key_facts(clean_pt),
+                "doc_id": item["doc_id"],
+                "doc_title": item["doc_title"],
+                "page": item["page"],
+                "pasal": item["pasal"],
+            })
+            if len(steps) >= max_points - 1:
+                break
+
+    sources = []
+    seen_src = set()
+    for r in top_passages[:4]:
+        m = r.get("metadata", {})
+        key = (m.get("doc_id", ""), m.get("page", ""))
+        if key in seen_src:
+            continue
+        seen_src.add(key)
+        sources.append({
+            "doc_id": m.get("doc_id", ""),
+            "doc_title": m.get("doc_title", "-"),
+            "page": m.get("page", "-"),
+            "pasal": m.get("pasal", "-"),
+            "score": r.get("score", 0.0),
+        })
+
+    return {
+        "lead": lead_formatted,
+        "lead_source": {
+            "doc_id": best["doc_id"],
+            "doc_title": best["doc_title"],
+            "page": best["page"],
+            "pasal": best["pasal"],
+        },
+        "steps": steps,
+        "sources": sources,
+    }

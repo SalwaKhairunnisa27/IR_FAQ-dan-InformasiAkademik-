@@ -4,7 +4,10 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from preprocess import preprocess_text, save_stem_cache
+try:
+    from src.preprocess import preprocess_text, save_stem_cache
+except ImportError:
+    from preprocess import preprocess_text, save_stem_cache
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 PASSAGES_DIR = BASE_DIR / "data" / "passages"
@@ -48,6 +51,8 @@ def build_index_from_jsonl(jsonl_path: Path) -> dict:
                 "doc_title": record.get("doc_title", ""),
                 "page": record.get("page", ""),
                 "pasal": record.get("pasal", ""),
+                "is_appendix": record.get("is_appendix", False),
+                "jenjang": record.get("jenjang", "umum"),
                 "word_count": record.get("word_count", 0),
                 "raw_text": raw_text,
             }

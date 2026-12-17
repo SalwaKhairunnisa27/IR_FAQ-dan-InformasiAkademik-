@@ -27,7 +27,9 @@ STOPWORDS = {
     "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh",
     "berapa", "bagaimana", "mengapa", "kenapa", "apa", "siapa", "mana", "kapan",
     "halo", "min", "kak", "mohon", "yth", "terima", "kasih", "tolong", "dong",
-    "deh", "sih", "ya", "yuk", "gan", "bro",
+    "deh", "sih", "ya", "yuk", "gan", "bro", "apaan", "apasih", "apasi",
+    "nih", "tuh", "emang", "gitu", "kayak", "maksud", "maksudnya", "arti",
+    "artinya", "jelasin", "jelaskan", "pengertian", "definisi",
 } - PROTECTED_WORDS
 
 _STEMMER = None
