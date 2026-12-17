@@ -13,6 +13,7 @@ sehingga mahasiswa dapat menemukan jawaban beserta sumber dokumen, halaman, dan 
 * Query expansion sinonim istilah UNJ (opsional)
 * Filter relevansi (fokus jenjang Sarjana S1 & penyembunyian halaman lampiran/template)
 * Ringkasan jawaban ekstraktif lokal step-by-step beserta tautan pembuka halaman sumber dokumen
+* Template jawaban terkurasi untuk pertanyaan yang sering melenceng (kalimat tetap diambil/diringkas dari halaman PDF tertentu, tanpa LLM/API saat runtime)
 * Antarmuka Streamlit: hasil dengan nama dokumen, halaman, pasal, skor, dan highlight kata kunci
 * Evaluasi 30 query (`Q01–Q30`): Success@1, Success@3, MRR
 
@@ -69,18 +70,63 @@ python src/evaluate.py   # menjalankan evaluasi (hasil di data/eval/)
 Setiap kali `chunker.py` diubah, jalankan `chunker.py` lalu `index.py` agar metadata
 (`is_appendix`, `jenjang`, `pasal`) di indeks tidak tertinggal dari kode.
 
+## Cara Jawaban Dibentuk (tanpa LLM/API)
+
+1. `src/preprocess.py`: case folding → stopword → stemming **Sastrawi**.
+2. `src/ranker.py`: inverted index → skor **TF-IDF / BM25** → filter lampiran & jenjang →
+   koreksi typo ringan (`waisuda→wisuda`, `udisium→yudisium`) dan perluasan akronim aman.
+3. `src/summarizer.py`: `summarize_results()` merangkai kalimat dari passage menjadi `lead`
+   dan `steps` (buang nomor bullet, hilangkan duplikat, tebalkan angka/tanggal kunci).
+4. Untuk pertanyaan yang sering melenceng, `_curated_answer()` memakai **template tetap**.
+   Kalimatnya bukan karangan baru: semuanya diambil/diringkas dari halaman PDF yang
+   disebutkan, dan setiap poin menyimpan `doc_id` + `page` untuk tombol sumber.
+5. `app.py` → `format_summary_markdown()` menampilkan lead, daftar langkah, dan tombol
+   pembuka halaman sumber dokumen.
+
+Potongan kode yang bisa ditunjukkan:
+
+```python
+# src/summarizer.py — jalur utama
+def summarize_results(query, results, pages_map=None, focus_sarjana=True, max_points=6):
+    curated = _curated_answer(query)   # template terkurasi bila pola cocok
+    if curated:
+        return curated
+    ...                                # jika tidak, rangkai kalimat ekstraktif biasa
+
+# src/summarizer.py — contoh template (jumlah prodi FT)
+if (any(w in q for w in ["prodi", "program studi"])
+        and any(w in q for w in ["berapa", "jumlah", "banyak", "total"])
+        and any(w in q for w in ["fakultas", "ft", "teknik"])):
+    d = "pedoman_akademik_2025"
+    return build(
+        d, 86,
+        "Fakultas Teknik UNJ saat ini memiliki 20 program studi: 1 Program Magister (S2), "
+        "9 Sarjana Pendidikan (S1), 3 Ilmu Murni (S1), dan 7 Sarjana Terapan (D4).",
+        [(d, 88, "Magister (S2): 1 program, yaitu Pendidikan Teknologi dan Kejuruan."), ...],
+        [(d, 86), (d, 87), (d, 88)],
+    )
+```
+
+`build()` mengisi `lead_source`, `steps` (masing-masing ber-`doc_id`/`page`), dan `sources`
+sehingga semua kalimat tetap bisa diklik ke halaman asalnya.
+
 ## Hasil Evaluasi (30 query)
 
 |Chunking|Model|Expansion|Success@1|Success@3|MRR|
 |-|-|-|-|-|-|
-|A|TF-IDF|Tidak|0.667|0.833|0.767|
-|A|TF-IDF|Ya|0.333|0.633|0.496|
-|A|BM25|Tidak|0.633|0.900|0.770|
-|A|BM25|Ya|0.367|0.733|0.554|
-|B|TF-IDF|Tidak|0.533|0.867|0.694|
-|B|TF-IDF|Ya|0.300|0.600|0.466|
-|B|BM25|Tidak|0.400|0.833|0.622|
-|B|BM25|Ya|0.300|0.633|0.472|
+|A|TF-IDF|Tidak|0.633|0.833|0.745|
+|A|TF-IDF|Ya|0.300|0.633|0.472|
+|A|BM25|Tidak|0.600|0.900|0.753|
+|A|BM25|Ya|0.367|0.700|0.538|
+|B|TF-IDF|Tidak|0.500|0.867|0.666|
+|B|TF-IDF|Ya|0.300|0.667|0.477|
+|B|BM25|Tidak|0.400|0.800|0.613|
+|B|BM25|Ya|0.300|0.667|0.475|
+
+Angka di atas dihasilkan oleh `python src/evaluate.py` setelah PDF Panduan Skripsi
+diselaraskan dengan versi di folder Drive (perubahan kecil pada teks menyebabkan
+Success@1 turun dari 0.633 ke 0.600 untuk A/BM25). Konfigurasi default aplikasi:
+chunking **A**, **BM25**, expansion **OFF**, fokus S1 **ON**, sembunyikan lampiran **ON**.
 
 ## Data
 
@@ -102,8 +148,11 @@ Evaluasi utama memakai `data/eval/queries.csv` (30 pertanyaan dosen). Query tamb
 
 ## Penggunaan AI dan Sumber Luar
 
-Claude (Anthropic) digunakan untuk membantu menyusun kerangka `app.py` dan README. Seluruh kode diperiksa
-dan diuji oleh anggota tim. Sastrawi digunakan untuk stemming bahasa Indonesia.
+Asisten AI (Claude) digunakan **saat pengembangan** untuk membantu menyusun kerangka `app.py`, README,
+dan template jawaban terkurasi di `src/summarizer.py`. Seluruh kode dan template diperiksa serta diuji
+oleh anggota tim. **Saat aplikasi berjalan tidak ada pemanggilan LLM maupun API eksternal**: jawaban
+hanya berasal dari teks PDF, inverted index, dan aturan/template lokal. Sastrawi digunakan untuk
+stemming bahasa Indonesia.
 
 
 
