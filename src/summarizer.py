@@ -444,6 +444,25 @@ def _curated_answer(query: str) -> dict | None:
             [(d, 37), (d, 38), (d, 41)],
         )
 
+    # Q27 (kelompok) - aturan penggunaan fasilitas laboratorium
+    if "fasilitas" in q and "laboratorium" in q:
+        d = "buku_saku_2025"
+        return build(
+            d, 44,
+            "Mahasiswa wajib menjaga ketertiban dan kebersihan ruang laboratorium, berpakaian rapi dan sopan, tidak memalsukan presensi, serta dilarang merusak atau memakai fasilitas kampus tanpa izin.",
+            [
+                (d, 44, "Di ruang kuliah, laboratorium, dan bengkel: berpakaian rapi, bersih, dan sopan."),
+                (d, 44, "Bersikap sopan santun dalam menyampaikan pendapat."),
+                (d, 44, "Tidak menandatangani presensi mahasiswa lain yang tidak hadir dalam perkuliahan."),
+                (d, 44, "Menjaga kebersihan ruang kuliah, laboratorium, dan bengkel."),
+                (d, 45, "Menjaga fasilitas milik UNJ maupun fasilitas publik lainnya saat menyampaikan pendapat di luar proses pembelajaran."),
+                (d, 46, "Dilarang merusak fasilitas kampus dan/atau menggunakan fasilitas kampus tanpa izin."),
+                (d, 47, "Pelanggaran di ruang perkuliahan, laboratorium, dan bengkel yang disaksikan langsung oleh dosen/petugas laboratorium dapat dikenakan teguran lisan, penggantian alat yang rusak, dan/atau tidak diizinkan mengikuti perkuliahan/praktik pada hari itu."),
+                (d, 47, "Mahasiswa yang mendapat teguran lisan dapat mengajukan keberatan kepada Dekan melalui Koordinator Program Studi dengan didampingi Pembimbing Akademik."),
+            ],
+            [(d, 44), (d, 45), (d, 46), (d, 47)],
+        )
+
     return None
 
 
