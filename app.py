@@ -10,7 +10,8 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from src.config import DOCUMENTS, get_doc_map, resolve_pdf_path
+from src.chatbot import no_result_reply, small_talk_reply
+from src.config import DOCUMENTS, get_doc_map, get_pdf_url, resolve_pdf_path
 from src.preprocess import preprocess_text
 from src.query_expansion import expand_query
 from src.ranker import get_query_tokens, load_index, search
@@ -103,6 +104,70 @@ def clear_chat():
     st.session_state["chat"] = []
 
 
+def answer_chat(prompt):
+    """Satu jalur jawaban chat: sapaan -> pencarian -> ringkasan / balasan ramah."""
+    sapaan = small_talk_reply(prompt)
+    if sapaan:
+        return sapaan, [], load_example_queries()[:4], "sapaan"
+
+    hasil = search(
+        prompt,
+        chunk=chunk,
+        model=model,
+        use_expansion=use_expansion,
+        top_k=5,
+        hide_appendix=hide_appendix,
+        focus_sarjana=focus_sarjana,
+    )
+    if not hasil:
+        # Tidak ketemu = negative error (false negative): beri jalan keluar, bukan error.
+        jawaban, saran = no_result_reply(prompt, load_example_queries())
+        return jawaban, [], saran, "tidak_ketemu"
+
+    summary = summarize_results(
+        prompt,
+        hasil,
+        pages_map=pages_map,
+        focus_sarjana=focus_sarjana,
+    )
+    if summary:
+        return format_summary_markdown(summary), summary["sources"], [], "dijawab"
+
+    top = hasil[0]["metadata"]
+    jawaban = (
+        f"{top.get('raw_text', '').strip()}\n\n"
+        f"**Sumber:** {top.get('doc_title', '-')}, halaman {top.get('page', '-')}"
+    )
+    sources = [{
+        "doc_id": top.get("doc_id", ""),
+        "doc_title": top.get("doc_title", "-"),
+        "page": top.get("page", "-"),
+        "pasal": top.get("pasal", "-"),
+    }]
+    return jawaban, sources, [], "dijawab"
+
+
+def send_chat_message(text):
+    """Tambah pesan user + jawaban assistant (dipakai input & tombol saran)."""
+    jawaban, sources, saran, kinds = answer_chat(text)
+    st.session_state["chat"].append({"role": "user", "content": text})
+    st.session_state["chat"].append({
+        "role": "assistant",
+        "content": jawaban,
+        "sources": sources,
+        "suggestions": saran,
+        "kind": kinds,
+        "feedback": None,
+    })
+
+
+def give_feedback(msg_idx, label):
+    """Catat masukan pengguna: positif = jawaban tepat, negatif = jawaban salah."""
+    pesan = st.session_state["chat"][msg_idx]
+    if pesan.get("feedback") is None and pesan["role"] == "assistant":
+        pesan["feedback"] = label
+
+
 def open_source_dialog(doc_id, page):
     st.session_state["viewer_doc_id"] = doc_id
     st.session_state["viewer_page"] = int(page)
@@ -134,8 +199,11 @@ def show_source_modal():
             st.session_state["viewer_page"] = page + 1
             st.rerun(scope="fragment")
     with col_dl:
+        pdf_url = get_pdf_url(doc_id)
         pdf_path = resolve_pdf_path(doc_id)
-        if pdf_path:
+        if pdf_url:
+            st.link_button("📄 Baca / Unduh PDF", pdf_url, use_container_width=True)
+        elif pdf_path:
             with open(pdf_path, "rb") as f:
                 st.download_button(
                     "Unduh PDF Asli",
@@ -333,47 +401,44 @@ with tab_chat:
             st.markdown(m["content"])
             if m.get("sources"):
                 render_source_buttons(m["sources"], key_prefix=f"chat_{msg_idx}")
+            if m.get("suggestions"):
+                sug_cols = st.columns(2)
+                for i, saran in enumerate(m["suggestions"]):
+                    with sug_cols[i % 2]:
+                        st.button(
+                            saran,
+                            key=f"chat_saran_{msg_idx}_{i}",
+                            on_click=send_chat_message,
+                            args=(saran,),
+                            use_container_width=True,
+                        )
+            if m["role"] == "assistant" and m.get("kind") != "sapaan":
+                fb_cols = st.columns([1, 1, 3])
+                with fb_cols[0]:
+                    st.button(
+                        "👍 Membantu",
+                        key=f"fb_pos_{msg_idx}",
+                        on_click=give_feedback,
+                        args=(msg_idx, "positif"),
+                        disabled=m.get("feedback") is not None,
+                    )
+                with fb_cols[1]:
+                    st.button(
+                        "👎 Tidak membantu",
+                        key=f"fb_neg_{msg_idx}",
+                        on_click=give_feedback,
+                        args=(msg_idx, "negatif"),
+                        disabled=m.get("feedback") is not None,
+                    )
+                if m.get("feedback"):
+                    label = "positif" if m["feedback"] == "positif" else "negatif"
+                    fb_cols[2].caption(f"Masukan tercatat: {label}")
 
-    prompt = st.chat_input("Tanyakan seputar akademik, skripsi, PKL, yudisium, atau UKT...")
+    prompt = st.chat_input(
+        "Tanyakan seputar akademik, skripsi, PKL, yudisium, atau UKT..."
+    )
     if prompt:
-        st.session_state["chat"].append({"role": "user", "content": prompt})
-        hasil = search(
-            prompt,
-            chunk=chunk,
-            model=model,
-            use_expansion=use_expansion,
-            top_k=5,
-            hide_appendix=hide_appendix,
-            focus_sarjana=focus_sarjana,
-        )
-        if not hasil:
-            jawaban = "Maaf, tidak ada bagian dokumen yang cocok dengan pertanyaan tersebut. Coba gunakan kata kunci yang lebih spesifik."
-            sources = []
-        else:
-            summary = summarize_results(
-                prompt,
-                hasil,
-                pages_map=pages_map,
-                focus_sarjana=focus_sarjana,
-            )
-            if summary:
-                jawaban = format_summary_markdown(summary)
-                sources = summary["sources"]
-            else:
-                top = hasil[0]["metadata"]
-                jawaban = (
-                    f"{top.get('raw_text', '').strip()}\n\n"
-                    f"**Sumber:** {top.get('doc_title', '-')}, halaman {top.get('page', '-')}"
-                )
-                sources = [{
-                    "doc_id": top.get("doc_id", ""),
-                    "doc_title": top.get("doc_title", "-"),
-                    "page": top.get("page", "-"),
-                    "pasal": top.get("pasal", "-"),
-                }]
-        st.session_state["chat"].append(
-            {"role": "assistant", "content": jawaban, "sources": sources}
-        )
+        send_chat_message(prompt)
         st.rerun()
 
     if st.session_state["chat"]:
@@ -399,7 +464,12 @@ with tab_docs:
                 if st.button("📖 Baca Dokumen", key=f"doc_read_{doc_id}", use_container_width=True):
                     open_source_dialog(doc_id, 1)
             with c3:
-                if pdf_path:
+                pdf_url = get_pdf_url(doc_id)
+                if pdf_url:
+                    st.link_button(
+                        "📄 PDF", pdf_url, key=f"doc_url_{doc_id}", use_container_width=True
+                    )
+                elif pdf_path:
                     with open(pdf_path, "rb") as f:
                         st.download_button(
                             "⬇️ PDF",
@@ -436,3 +506,17 @@ with tab_eval:
     if per_query.exists():
         with st.expander(f"Hasil per query ({q_count} soal)"):
             st.dataframe(pd.read_csv(per_query), hide_index=True)
+
+    st.divider()
+    st.subheader("Masukan Pengguna (positive / negative error)")
+    riwayat = st.session_state.get("chat", [])
+    fb_pos = sum(1 for m in riwayat if m.get("feedback") == "positif")
+    fb_neg = sum(1 for m in riwayat if m.get("feedback") == "negatif")
+    st.caption(
+        f"👍 Membantu (jawaban tepat): **{fb_pos}** | "
+        f"👎 Tidak membantu (jawaban salah / positive error): **{fb_neg}**"
+    )
+    st.caption(
+        "Pertanyaan yang tidak ketemu (negative error / false negative) ditampilkan "
+        "di tab Tanya Jawab dengan saran kata kunci, bukan pesan error."
+    )

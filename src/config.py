@@ -65,6 +65,20 @@ DOCUMENTS = [
     },
 ]
 
+# URL PDF publik (GitHub Release / Google Drive / hosting kampus).
+# Isi per doc_id agar tombol "Baca/Unduh PDF" juga berjalan di Streamlit Cloud,
+# karena file di data/raw/ sengaja tidak ikut di-commit ke git.
+PDF_URLS = {
+    "buku_saku_2025": "",
+    "panduan_skripsi_2023": "",
+    "pedoman_akademik_2025": "",
+    "pedoman_ta_unj": "",
+    "pedoman_pkl_2025": "",
+    "juknis_magang_mbkm_2023": "",
+    "sop_pkl_sti_v4": "",
+    "kalender_akademik_2025_2026": "",
+}
+
 # Parameter Chunking Ukuran B (Jendela tetap 100-150 kata, overlap +-20%)
 CHUNK_B_SIZE = 120
 CHUNK_B_OVERLAP = 25
@@ -86,3 +100,9 @@ def resolve_pdf_path(doc_or_id):
         if os.path.exists(path):
             return path
     return None
+
+
+def get_pdf_url(doc_or_id):
+    """URL PDF publik untuk tombol baca/unduh di Streamlit Cloud."""
+    doc_id = doc_or_id if isinstance(doc_or_id, str) else doc_or_id.get("doc_id", "")
+    return PDF_URLS.get(doc_id, "").strip()
