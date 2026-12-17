@@ -65,18 +65,41 @@ DOCUMENTS = [
     },
 ]
 
-# URL PDF publik (GitHub Release / Google Drive / hosting kampus).
-# Isi per doc_id agar tombol "Baca/Unduh PDF" juga berjalan di Streamlit Cloud,
-# karena file di data/raw/ sengaja tidak ikut di-commit ke git.
+# URL PDF publik (Google Drive). Diperlukan agar tombol "Baca/Unduh PDF"
+# berjalan di Streamlit Cloud, karena file di data/raw/ tidak ikut di-commit.
+# Folder bersama: https://drive.google.com/drive/folders/16Jk3vi5Tlp4u_01PxzNFU7ePQnwa6lYV?usp=sharing
+PDF_FOLDER_URL = (
+    "https://drive.google.com/drive/folders/"
+    "16Jk3vi5Tlp4u_01PxzNFU7ePQnwa6lYV?usp=sharing"
+)
+
+# Entri yang tersedia langsung di folder memakai link file per dokumen.
+# Yang belum ada file-nya (Pedoman Akademik 2025, Pedoman TA, SOP PKL STI)
+# diarahkan ke folder agar pengguna tetap bisa mencari PDF-nya.
 PDF_URLS = {
-    "buku_saku_2025": "",
-    "panduan_skripsi_2023": "",
-    "pedoman_akademik_2025": "",
-    "pedoman_ta_unj": "",
-    "pedoman_pkl_2025": "",
-    "juknis_magang_mbkm_2023": "",
-    "sop_pkl_sti_v4": "",
-    "kalender_akademik_2025_2026": "",
+    "buku_saku_2025": (
+        "https://drive.google.com/file/d/"
+        "1zfWcvR_d5cQceVlyepM8PGoS7u6PCo8n/view?usp=sharing"
+    ),
+    "panduan_skripsi_2023": (
+        "https://drive.google.com/file/d/"
+        "1bMu5a6FBzZmnvQUMh56NLor4MAjX3mhu/view?usp=sharing"
+    ),
+    "pedoman_akademik_2025": PDF_FOLDER_URL,  # folder memuat edisi 2024, bukan 2025/2026
+    "pedoman_ta_unj": PDF_FOLDER_URL,
+    "pedoman_pkl_2025": (
+        "https://drive.google.com/file/d/"
+        "1HgdP71FFbx3Ewgx9OsYewml5RYbplYCc/view?usp=sharing"
+    ),
+    "juknis_magang_mbkm_2023": (
+        "https://drive.google.com/file/d/"
+        "1dOwhcQidQlMoNcNemy84rzR96Ic9sM_O/view?usp=sharing"
+    ),
+    "sop_pkl_sti_v4": PDF_FOLDER_URL,
+    "kalender_akademik_2025_2026": (
+        "https://drive.google.com/file/d/"
+        "1HsKUiIqq6mtoDua38tIXjfYV_AfPzwmH/view?usp=sharing"
+    ),
 }
 
 # Parameter Chunking Ukuran B (Jendela tetap 100-150 kata, overlap +-20%)

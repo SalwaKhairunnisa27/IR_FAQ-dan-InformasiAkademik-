@@ -202,7 +202,7 @@ def show_source_modal():
         pdf_url = get_pdf_url(doc_id)
         pdf_path = resolve_pdf_path(doc_id)
         if pdf_url:
-            st.link_button("📄 Baca / Unduh PDF", pdf_url, use_container_width=True)
+            st.link_button(pdf_link_label(pdf_url), pdf_url, use_container_width=True)
         elif pdf_path:
             with open(pdf_path, "rb") as f:
                 st.download_button(
@@ -226,6 +226,10 @@ def show_source_modal():
         )
     else:
         st.info("Halaman ini tidak memiliki teks terbaca (kemungkinan sampul atau gambar).")
+
+
+def pdf_link_label(url):
+    return "📄 Baca / Unduh PDF" if "/file/d/" in url else "📂 Buka Folder PDF"
 
 
 def render_source_buttons(sources, key_prefix):
@@ -467,7 +471,10 @@ with tab_docs:
                 pdf_url = get_pdf_url(doc_id)
                 if pdf_url:
                     st.link_button(
-                        "📄 PDF", pdf_url, key=f"doc_url_{doc_id}", use_container_width=True
+                        pdf_link_label(pdf_url),
+                        pdf_url,
+                        key=f"doc_url_{doc_id}",
+                        use_container_width=True,
                     )
                 elif pdf_path:
                     with open(pdf_path, "rb") as f:
