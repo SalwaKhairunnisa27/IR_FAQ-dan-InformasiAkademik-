@@ -109,10 +109,10 @@ def validate():
             rep.write(f"PERTANYAAN : {pertanyaan}\n")
             rep.write(f"KEYWORD    : {', '.join(sorted(keywords))}\n")
             rep.write(f"------------------------------------------------------------\n")
-            rep.write(f"JAWABAN A ({ratio_a:.0%} cocok | match: {', '.join(matched_a)}):\n")
+            rep.write(f"JAWABAN A ({ratio_a:.0%} cocok | match: {', '.join(sorted(matched_a))}):\n")
             for p in found_a:
                 rep.write(f"  - [{p['passage_id']} | Hal.{p['page']}]: {p['raw_text']}\n")
-            rep.write(f"\nJAWABAN B ({ratio_b:.0%} cocok | match: {', '.join(matched_b)}):\n")
+            rep.write(f"\nJAWABAN B ({ratio_b:.0%} cocok | match: {', '.join(sorted(matched_b))}):\n")
             for p in found_b:
                 rep.write(f"  - [{p['passage_id']} | Hal.{p['page']}]: {p['raw_text']}\n")
             rep.write("\n")

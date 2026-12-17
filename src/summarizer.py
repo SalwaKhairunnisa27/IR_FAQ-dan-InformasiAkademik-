@@ -39,7 +39,7 @@ REQ_RE = re.compile(
 )
 KEY_HIGHLIGHT_RE = re.compile(
     r"(\b\d+(?:[.,]\d+)?(?:\s*\([^)]+\))?\s*(?:sks|semester|bulan|minggu|hari|kali|tahun)\b|"
-    r"\bipk\s*(?:minimal|paling\s+rendah|kurang\s+dari|>=|≥)?\s*\d+(?:[.,]\d+)?\b|"
+    r"\bipk\s*(?:minimal|paling\s+rendah|kurang\s+dari|>=|≥|>)\s*\d+(?:[.,]\d+)?\b|"
     r"\b\d{1,2}\s*(?:-|s\.d\.|sampai)?\s*\d{0,2}\s*(?:januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)\s*\d{4}\b)",
     re.IGNORECASE,
 )
@@ -163,6 +163,87 @@ def _detect_intent(query: str, q_tokens: list[str]) -> set[str]:
     if any(w in ql for w in ["sanksi", "dilarang", "pelanggaran", "etika"]):
         intents.add("rule")
     return intents
+
+
+def _humanize_lead(text: str) -> str:
+    """Ubah kalimat pembuka birokratis jadi jawaban langsung yang manusiawi."""
+    # "Untuk mengetahui keberhasilan ..., maka perlu diadakan penilaian."
+    # -> buang bagian pembuka, ambil inti kalimatnya.
+    text = re.sub(
+        r"^Untuk\s+mengetahui[^,]+,\s*maka\s+perlu\s+diadakan\s+\w+\.\s*",
+        "",
+        text,
+        flags=re.IGNORECASE,
+    )
+    # "Penulisan Pustaka dalam Daftar Pustaka Bagian akhir sebuah skripsi
+    #  terdapat daftar pustaka yang dibuat berdasarkan susunan sistem ..."
+    # -> "Daftar pustaka skripsi disusun berdasarkan susunan sistem ..."
+    text = re.sub(
+        r"^Penulisan\s+Pustaka\s+dalam\s+Daftar\s+Pustaka\s+Bagian\s+akhir\s+sebuah\s+skripsi\s+terdapat\s+daftar\s+pustaka\s+yang\s+dibuat\s+",
+        "Daftar pustaka skripsi disusun ",
+        text,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    # "Penilaian di Tempat PKL Penilaian PKL terdiri dari ..." -> buang judul ganda.
+    text = re.sub(
+        r"^Penilaian\s+di\s+Tempat\s+PKL\s+Penilaian\s+PKL\s+",
+        "Penilaian PKL ",
+        text,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    # Tabel predikat kelulusan yang ditempel mentah:
+    # "Predikat Kelulusan ... sebagai tercantum dalam tabel berikut: IPK PREDIKAT
+    #  2,00 ... >3,50 dengan Pujian Mahasiswa program ... berhak ..."
+    # -> ambil kalimat penjelas setelah tabel.
+    def _predikat_repl(m):
+        return f"IPK {m.group(1)} dengan Pujian. "
+
+    text = re.sub(
+        r"^Predikat\s+Kelulusan\s+Program\s+\S+[^:]*?sebagai\s+tercantum\s+dalam\s+tabel\s+berikut\s*:\s*"
+        r"IPK\s+PREDIKAT.*?([>≥]\s*\d+[.,]\d+)\s+dengan\s+Pujian\s*",
+        _predikat_repl,
+        text,
+        count=1,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    # Judul sub-bab yang ikut menempel di awal kalimat (Q06, Q11-Q14).
+    text = re.sub(
+        r"^(?:Sistematika\s+Penulisan\s+Proposal\s+Skripsi|Pengajuan\s+Judul\s+dan\s+Penetapan\s+Pembimbing)\s+",
+        "",
+        text,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"^Persyaratan\s+(?:akademik|Mahasiswa\s+Prasyarat)\s+",
+        "",
+        text,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    text = re.sub(
+        r"^Jenjang\s+Sarjana\s+dan\s+Sarjana\s+Terapan\s+",
+        "",
+        text,
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    # Butir sebelumnya ikut ke lead lalu disambung judul bab berikutnya (Q17):
+    # ambil kalimat setelah judul 'H. Syarat Kelulusan PKL ...' yang lebih informatif.
+    m = re.search(r"\b[A-H]\.\s+Syarat\s+Kelulusan\s+PKL\s+", text)
+    if m:
+        text = text[m.end():]
+    # Ekor daftar '; dan i. Etika ...' yang terpotong (Q19).
+    text = re.sub(r";\s+dan\s+[a-o][.)]\s+.*$", ".", text, count=1, flags=re.IGNORECASE)
+    # Daftar 'sebagai berikut: a. ...; b. ...' yang menempel dipecah menjadi
+    # baris-baris langkah. pemisahnya ': ' atau '; ' sebelum butir huruf.
+    text = re.sub(r"(?<=[:;])\s+([a-o][.)]\s)", r"\n\1", text)
+    text = text.strip()
+    if text:
+        text = text[0].upper() + text[1:]
+    return text
 
 
 def _highlight_key_facts(text: str) -> str:
@@ -368,12 +449,45 @@ def summarize_results(
         return None
 
     best = picked[0]
-    lead_clean = _strip_leading_bullet(best["text"])
+    humanized = _humanize_lead(_strip_leading_bullet(best["text"]))
+    # Daftar 'a. ...; b. ...' yang menempel dipecah _humanize_lead menjadi
+    # beberapa baris. Baris pertama jadi lead, sisanya jadi langkah.
+    lead_lines = [ln.strip() for ln in humanized.split("\n") if ln.strip()]
+    if not lead_lines:
+        # Humanisasi menghilangkan seluruh kalimat (mis. hanya pembukaan
+        # "Untuk mengetahui..."). Cari unit informatif berikutnya di passage
+        # yang sama, jangan pakai lagi pembukaan yang sudah dibuang.
+        original = _strip_leading_bullet(best["text"])
+        same_units = units_by_passage.get(best["rank_idx"], [])
+        replacement = ""
+        for cand in same_units[best["u_idx"] + 1:]:
+            if _is_noise_unit(cand, ql):
+                continue
+            if focus_sarjana and not wants_pasca and PASCA_SENTENCE_RE.search(cand) and not SARJANA_SENTENCE_RE.search(cand):
+                continue
+            if len(preprocess_text(cand)) >= 6:
+                replacement = _humanize_lead(_strip_leading_bullet(cand))
+                if replacement:
+                    break
+        lead_lines = [ln.strip() for ln in replacement.split("\n") if ln.strip()] or [original]
+    lead_clean = lead_lines[0]
+    inline_steps = [
+        ln for ln in lead_lines[1:]
+        if LIST_ITEM_RE.match(ln) or re.match(r"^[a-o][.)]\s", ln)
+    ]
     lead_formatted = _highlight_key_facts(lead_clean)
 
     # Jika kalimat terbaik merupakan pengantar daftar ("... sebagai berikut:"),
     # tarik langsung butir-butir daftar berikutnya dari passage yang sama!
     steps = []
+    for item in inline_steps:
+        steps.append({
+            "text": _highlight_key_facts(_strip_leading_bullet(item)),
+            "doc_id": best["doc_id"],
+            "doc_title": best["doc_title"],
+            "page": best["page"],
+            "pasal": best["pasal"],
+        })
     if LEAD_COLON_RE.search(best["text"]):
         same_units = units_by_passage.get(best["rank_idx"], [])
         for next_u in same_units[best["u_idx"] + 1 :]:

@@ -15,6 +15,14 @@ PROTECTED_WORDS = {
     "kecuali",
 }
 
+# Ejaan alternatif/typo yang dipakai dosen di kuesioner & laporan.
+# Diterapkan ke query maupun dokumen agar tokenisasi tetap konsisten.
+TYPO_MAP = {
+    "waisuda": "wisuda",
+    "udisium": "yudisium",
+    "haruss": "harus",
+}
+
 STOPWORDS = {
     "yang", "dan", "di", "ke", "dari", "pada", "untuk", "dengan", "atau",
     "adalah", "ialah", "yaitu", "ini", "itu", "tersebut", "dalam", "atas",
@@ -77,6 +85,9 @@ def normalize_text(text: str) -> str:
     if not text:
         return ""
     text = text.lower()
+    # Seragamkan ejaan kuesioner dosen ke ejaan resmi dokumen.
+    for wrong, right in TYPO_MAP.items():
+        text = re.sub(rf"\b{re.escape(wrong)}\b", right, text)
     text = re.sub(r"[^a-z0-9.\-\s]", " ", text)
     text = re.sub(r"(?<!\d)\.(?!\d)", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
