@@ -330,6 +330,37 @@ def _curated_answer(query: str) -> dict | None:
             "sources": sources,
         }
 
+    # Beda jenjang S1 (Sarjana) vs S2 (Magister)
+    if (
+        (re.search(r"\bs1\b", q) and re.search(r"\bs2\b", q))
+        or (
+            re.search(r"\bsarjana\b", q)
+            and re.search(r"\bmagister\b", q)
+            and any(w in q for w in ["bedanya", "beda", "perbedaan"])
+        )
+        or (
+            "skripsi" in q
+            and "tesis" in q
+            and any(w in q for w in ["bedanya", "beda", "perbedaan"])
+        )
+    ):
+        pa = "pedoman_akademik_2025"
+        ta = "pedoman_ta_unj"
+        return build(
+            pa, 71,
+            "Singkatnya, S1 (Sarjana) ditempuh 8 semester dengan beban 144 SKS sampai 150 SKS dan diakhiri skripsi; S2 (Magister) ditempuh 3 semester sampai 4 semester dengan beban 54 SKS sampai 72 SKS dan diakhiri tesis. Perbedaan lain ada pada syarat nilai dan IPK kelulusan.",
+            [
+                (ta, 2, "**Gelar:** S1 menghasilkan gelar Sarjana, S2 menghasilkan gelar Magister."),
+                (pa, 71, "**Beban & masa studi:** S1 144 SKS sampai 150 SKS dalam 8 semester (maksimal 14 semester); S2 54 SKS sampai 72 SKS dalam 3 semester sampai 4 semester (maksimal 8 semester)."),
+                (pa, 67, "**SKS per semester:** S1 maksimal 20 SKS di semester 1 dan 2, lalu 24 SKS setelahnya; S2 maksimal 18 SKS per semester."),
+                (pa, 80, "**Tugas akhir:** S1 menyusun Skripsi, S2 menyusun Tesis."),
+                (pa, 77, "**Nilai batas lulus:** S1 adalah C, sedangkan S2 adalah B."),
+                (pa, 81, "**IPK yudisium:** minimal 2,0 untuk S1 dan 3,0 untuk S2."),
+                (pa, 81, "**Predikat dengan pujian:** S1 IPK >3,50 dengan masa studi maksimal 8 semester; S2 IPK >3,75 dengan masa studi maksimal 4 semester."),
+            ],
+            [(ta, 2), (pa, 67), (pa, 71), (pa, 77), (pa, 80), (pa, 81)],
+        )
+
     # Q07 - komponen abstrak skripsi
     if "abstrak" in q and any(w in q for w in ["komponen", "dicantumkan", "apa saja", "isi abstrak"]):
         d = "panduan_skripsi_2023"
