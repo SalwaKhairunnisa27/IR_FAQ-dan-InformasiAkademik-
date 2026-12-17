@@ -45,7 +45,7 @@ DOCUMENTS = [
     {
         "doc_id": "juknis_magang_mbkm_2023",
         "filename": "Juknis-Magang-PKL-MBKM-FT-2023.pdf",
-        "alt_filenames": [],
+        "alt_filenames": ["Juknis-Magang_PKL-MBKM-FT-2023.pdf"],
         "doc_title": "Juknis Magang PKL MBKM FT UNJ 2023",
         "preserve_existing_pages": False,
     },
@@ -64,6 +64,22 @@ DOCUMENTS = [
         "preserve_existing_pages": False,
     },
 ]
+
+# Commit dari cabang kelompok memakai doc_id lama untuk Juknis. Alias ini
+# menjaga kompatibilitas tanpa menduplikasi dokumen di indeks/evaluasi.
+DOC_ID_ALIASES = {
+    "juknis_magang_pkl-2023": "juknis_magang_mbkm_2023",
+}
+
+
+def canonical_doc_id(doc_or_id):
+    """Samakan doc_id lama ke doc_id indeks saat ini."""
+    if isinstance(doc_or_id, str):
+        return DOC_ID_ALIASES.get(doc_or_id, doc_or_id)
+    if isinstance(doc_or_id, dict):
+        doc_id = doc_or_id.get("doc_id", "")
+        return DOC_ID_ALIASES.get(doc_id, doc_id)
+    return doc_or_id
 
 # URL PDF publik (Google Drive). Diperlukan agar tombol "Baca/Unduh PDF"
 # berjalan di Streamlit Cloud, karena file di data/raw/ tidak ikut di-commit.
@@ -108,13 +124,18 @@ CHUNK_B_OVERLAP = 25
 
 
 def get_doc_map():
-    """Peta doc_id -> metadata dokumen."""
-    return {d["doc_id"]: d for d in DOCUMENTS}
+    """Peta doc_id -> metadata dokumen (termasuk alias lama)."""
+    peta = {d["doc_id"]: d for d in DOCUMENTS}
+    for alias, canonical in DOC_ID_ALIASES.items():
+        if canonical in peta:
+            peta[alias] = peta[canonical]
+    return peta
 
 
 def resolve_pdf_path(doc_or_id):
-    """Cari path PDF lokal di data/raw/ (mendukung nama file utama & alternatif)."""
-    doc = get_doc_map().get(doc_or_id) if isinstance(doc_or_id, str) else doc_or_id
+    """Cari path PDF lokal di data/raw/ (mendukung alias & nama file alternatif)."""
+    doc_id = canonical_doc_id(doc_or_id)
+    doc = get_doc_map().get(doc_id) if isinstance(doc_or_id, str) else doc_or_id
     if not doc:
         return None
     candidates = [doc["filename"]] + list(doc.get("alt_filenames", []))
@@ -127,5 +148,4 @@ def resolve_pdf_path(doc_or_id):
 
 def get_pdf_url(doc_or_id):
     """URL PDF publik untuk tombol baca/unduh di Streamlit Cloud."""
-    doc_id = doc_or_id if isinstance(doc_or_id, str) else doc_or_id.get("doc_id", "")
-    return PDF_URLS.get(doc_id, "").strip()
+    return PDF_URLS.get(canonical_doc_id(doc_or_id), "").strip()

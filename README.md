@@ -35,7 +35,7 @@ src/
 data/
   passages/             # passages_A.jsonl, passages_B.jsonl
   index/                # index_A.pkl, index_B.pkl, stem_cache.json
-  eval/                 # queries.csv, hasil_evaluasi.csv, hasil_per_query.csv
+  eval/                 # queries.csv (utama), queries_kelompok.csv (arsip), hasil_evaluasi.csv, hasil_per_query.csv
 ```
 
 ## Cara Menjalankan
@@ -87,7 +87,9 @@ Setiap kali `chunker.py` diubah, jalankan `chunker.py` lalu `index.py` agar meta
 Delapan dokumen (1.014 halaman): Buku Saku Akademik dan Kemahasiswaan UNJ 2025/2026, Buku Panduan Skripsi Sarjana FT 2023,
 Buku Pedoman Akademik FT UNJ 2025, Buku Pedoman Tugas Akhir UNJ, Pedoman PKL 2025,
 Juknis Magang PKL MBKM FT UNJ 2023, SOP & Alur Praktek Kerja Lapangan Prodi STI UNJ, dan Kalender Akademik UNJ Tahun Akademik 2025/2026.
-File PDF mentah tidak disertakan di repo (lihat `.gitignore`).
+File PDF mentah tidak disertakan di repo (lihat `.gitignore`). Link baca/unduh publik ada di `PDF_URLS` (`src/config.py`).
+
+Evaluasi utama memakai `data/eval/queries.csv` (30 pertanyaan dosen). Query tambahan dari cabang kelompok disimpan sebagai arsip di `data/eval/queries_kelompok.csv` dan tidak ikut dihitung agar metrik tetap sebanding. `doc_id` lama `juknis_magang_pkl-2023` dari cabang tersebut tetap dikenali lewat `DOC_ID_ALIASES`.
 
 ## Tim dan Kontribusi
 
