@@ -1,9 +1,9 @@
 chunk,model,expansion,Success@1,Success@3,MRR
-A,tfidf,False,0.633,0.833,0.75
-A,tfidf,True,0.3,0.633,0.474
-A,bm25,False,0.633,0.9,0.77
-A,bm25,True,0.367,0.7,0.544
-B,tfidf,False,0.533,0.867,0.688
-B,tfidf,True,0.3,0.667,0.471
+A,tfidf,False,0.633,0.833,0.745
+A,tfidf,True,0.3,0.633,0.472
+A,bm25,False,0.6,0.9,0.753
+A,bm25,True,0.367,0.7,0.538
+B,tfidf,False,0.5,0.867,0.666
+B,tfidf,True,0.3,0.667,0.477
 B,bm25,False,0.4,0.8,0.613
 B,bm25,True,0.3,0.667,0.475

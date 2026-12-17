@@ -16,15 +16,23 @@ DOCUMENTS = [
     },
     {
         "doc_id": "panduan_skripsi_2023",
-        "filename": "Buku-Panduan-Skripsi-Sarjana-FT-2023.pdf",
-        "alt_filenames": ["panduan_skripsi_ft_2023.pdf"],
+        # Samakan dengan nama file di Google Drive.
+        "filename": "Buku-Panduan-Skripsi-Sarjana-FT-2023-2.pdf",
+        "alt_filenames": [
+            "Buku-Panduan-Skripsi-Sarjana-FT-2023.pdf",
+            "panduan_skripsi_ft_2023.pdf",
+        ],
         "doc_title": "Buku Panduan Skripsi Sarjana FT 2023",
         "preserve_existing_pages": True,
     },
     {
         "doc_id": "pedoman_akademik_2025",
-        "filename": "Buku-Pedoman-Akademik_FT-UNJ_2025_compressed.pdf",
-        "alt_filenames": ["pedoman_akademik_ft_2025.pdf"],
+        # Samakan dengan nama file di Google Drive (isi teks identik dengan file compressed lama).
+        "filename": "Buku Pedoman Akademik FT UNJ 2025.pdf",
+        "alt_filenames": [
+            "Buku-Pedoman-Akademik_FT-UNJ_2025_compressed.pdf",
+            "pedoman_akademik_ft_2025.pdf",
+        ],
         "doc_title": "Buku Pedoman Akademik FT UNJ 2025",
         "preserve_existing_pages": True,
     },
@@ -90,8 +98,9 @@ PDF_FOLDER_URL = (
 )
 
 # Entri yang tersedia langsung di folder memakai link file per dokumen.
-# Yang belum ada file-nya (Pedoman Akademik 2025, Pedoman TA, SOP PKL STI)
-# diarahkan ke folder agar pengguna tetap bisa mencari PDF-nya.
+# Pedoman TA dan SOP PKL STI memang belum ada di folder Drive, sehingga masih
+# diarahkan ke folder. File Juknis yang dipakai adalah yang berisi Magang/PKL
+# (bukan file "Juknis Magang PKL MBKM FT UNJ 2023.pdf" yang isinya AMSP).
 PDF_URLS = {
     "buku_saku_2025": (
         "https://drive.google.com/file/d/"
@@ -101,7 +110,10 @@ PDF_URLS = {
         "https://drive.google.com/file/d/"
         "1bMu5a6FBzZmnvQUMh56NLor4MAjX3mhu/view?usp=sharing"
     ),
-    "pedoman_akademik_2025": PDF_FOLDER_URL,  # folder memuat edisi 2024, bukan 2025/2026
+    "pedoman_akademik_2025": (
+        "https://drive.google.com/file/d/"
+        "1p7dZ-gVXZ2c7sa7sTB9Alu9yZ0OGNrAq/view?usp=sharing"
+    ),
     "pedoman_ta_unj": PDF_FOLDER_URL,
     "pedoman_pkl_2025": (
         "https://drive.google.com/file/d/"
