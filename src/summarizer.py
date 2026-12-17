@@ -330,6 +330,25 @@ def _curated_answer(query: str) -> dict | None:
             "sources": sources,
         }
 
+    # Jumlah program studi Fakultas Teknik
+    if (
+        any(w in q for w in ["prodi", "program studi"])
+        and any(w in q for w in ["berapa", "jumlah", "banyak", "total"])
+        and any(w in q for w in ["fakultas", "ft", "teknik"])
+    ):
+        d = "pedoman_akademik_2025"
+        return build(
+            d, 86,
+            "Fakultas Teknik UNJ saat ini memiliki 20 program studi: 1 Program Magister (S2), 9 Sarjana Pendidikan (S1), 3 Ilmu Murni (S1), dan 7 Sarjana Terapan (D4).",
+            [
+                (d, 88, "Magister (S2): 1 program, yaitu Pendidikan Teknologi dan Kejuruan."),
+                (d, 87, "Sarjana Pendidikan (S1): 9 program — Pendidikan Teknik Elektro, Elektronika, Informatika dan Komputer, Bangunan, Mesin, Kesejahteraan Keluarga, Tata Boga, Tata Busana, dan Tata Rias."),
+                (d, 87, "Ilmu Murni (S1): 3 program — Sistem dan Teknologi Informasi, Teknik Mesin, dan Rekayasa Keselamatan Kebakaran."),
+                (d, 87, "Sarjana Terapan (D4): 7 program — Teknologi Rekayasa Otomasi, Manufaktur, Konstruksi Bangunan Gedung, Manajemen Pelabuhan dan Logistik Maritim, Seni Kuliner dan Pengelolaan Jasa Makanan, Desain Mode, serta Kosmetik dan Perawatan Kecantikan."),
+            ],
+            [(d, 86), (d, 87), (d, 88)],
+        )
+
     # Beda jenjang S1 (Sarjana) vs S2 (Magister)
     if (
         (re.search(r"\bs1\b", q) and re.search(r"\bs2\b", q))
