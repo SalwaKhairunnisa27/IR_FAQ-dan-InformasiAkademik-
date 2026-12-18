@@ -21,6 +21,11 @@ TYPO_MAP = {
     "waisuda": "wisuda",
     "udisium": "yudisium",
     "haruss": "harus",
+    "skirpsi": "skripsi",
+    "skrispi": "skripsi",
+    "skripsii": "skripsi",
+    "skrpsi": "skripsi",
+    "skripis": "skripsi",
 }
 
 STOPWORDS = {

@@ -330,6 +330,25 @@ def _curated_answer(query: str) -> dict | None:
             "sources": sources,
         }
 
+    # Syarat/prasyarat mengajukan skripsi (proposal skripsi)
+    if (
+        "skripsi" in q
+        and any(w in q for w in ["syarat", "persyaratan", "prasyarat", "syarat2"])
+        and not any(w in q for w in ["abstrak", "daftar pustaka", "pustaka", "keaslian", "orisinalitas", "pernyataan"])
+    ):
+        d = "panduan_skripsi_2023"
+        return build(
+            d, 13,
+            "Untuk mengajukan usulan/proposal skripsi, mahasiswa perlu memenuhi prasyarat akademik berikut (Panduan Skripsi FT 2023, Bab II).",
+            [
+                (d, 13, "Terdaftar sebagai mahasiswa aktif UNJ."),
+                (d, 13, "Telah menyelesaikan beban studi minimal 130 SKS."),
+                (d, 13, "Sudah lulus atau sedang mengambil mata kuliah Metodologi Penelitian."),
+                (d, 13, "Setelah prasyarat terpenuhi, mahasiswa mengajukan judul/tema ke Koordinator Program Studi untuk proses penilaian kelayakan dan penetapan dosen pembimbing."),
+            ],
+            [(d, 13)],
+        )
+
     # Jumlah program studi Fakultas Teknik
     if (
         any(w in q for w in ["prodi", "program studi"])
